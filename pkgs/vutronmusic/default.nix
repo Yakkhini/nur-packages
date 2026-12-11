@@ -3,22 +3,31 @@
   stdenv,
   fetchurl,
   autoPatchelfHook,
-  makeWrapper,
+  makeShellWrapper,
   wrapGAppsHook3,
   dpkg,
   alsa-lib,
+  fontconfig,
   libgcc,
   libxcb,
   libgbm,
   libxkbcommon,
+  libxshmfence,
   libdrm,
+  libGL,
   libnotify,
+  libpulseaudio,
   libsecret,
   libuuid,
+  libayatana-appindicator,
   nss,
   nspr,
   mesa,
+  pciutils,
+  pipewire,
   udev,
+  util-linux,
+  vulkan-loader,
   gtk3,
 }: let
   pname = "vutronmusic";
@@ -51,14 +60,21 @@
     libxcb
     libgbm
     libxkbcommon
+    libxshmfence
     libdrm
+    libGL
     libnotify
+    libpulseaudio
     libsecret
     libuuid
+    libayatana-appindicator
     nss
     nspr
     mesa
+    pciutils
+    pipewire
     udev
+    vulkan-loader
     gtk3
   ];
 
@@ -109,20 +125,14 @@ in
 
       nativeBuildInputs = [
         autoPatchelfHook
-        makeWrapper
+        makeShellWrapper
         wrapGAppsHook3
         dpkg
       ];
 
-      autoPatchelfIgnoreMissingDeps = [
-        "libc.musl-x86_64.so.1"
-      ];
-
       buildInputs = libraries;
 
-      # runtimeDependencies = [
-      #   (lib.getLib systemd)
-      # ];
+      dontWrapGApps = true;
 
       installPhase = ''
         runHook preInstall
@@ -130,13 +140,37 @@ in
         mkdir -p $out/bin
         cp -r opt $out/opt
         cp -r usr/share $out/share
+
+        # Remove musl prebuilt native addons so autoPatchelfHook resolves
+        # libvips-cpp.so.8.17.1 against the glibc sharp-libvips build.
+        rm -rf \
+          $out/opt/VutronMusic/resources/app.asar.unpacked/node_modules/@img/sharp-libvips-linuxmusl-x64 \
+          $out/opt/VutronMusic/resources/app.asar.unpacked/node_modules/@img/sharp-linuxmusl-x64 \
+          $out/opt/VutronMusic/resources/app.asar.unpacked/node_modules/@napi-rs/nice-linux-x64-musl
+
         substituteInPlace $out/share/applications/vutron.desktop \
-          --replace-warn "/opt/VutronMusic/vutron" "$out/bin/vutron"
-        makeWrapper $out/opt/VutronMusic/vutron $out/bin/vutron \
-          --argv0 "vutron" \
-          --add-flags "$out/opt/VutronMusic/resources/app.asar" \
-          --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath libraries}"
+          --replace-fail "/opt/VutronMusic/vutron" "$out/bin/vutron"
 
         runHook postInstall
+      '';
+
+      preFixup = ''
+        makeShellWrapper $out/opt/VutronMusic/vutron $out/bin/vutron \
+          "''${gappsWrapperArgs[@]}" \
+          --argv0 "vutron" \
+          --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}" \
+          --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath libraries}" \
+          --suffix PATH : "${lib.makeBinPath [fontconfig util-linux]}"
+      '';
+
+      postFixup = ''
+        # Replace bundled vulkan-loader with nixpkgs vulkan-loader
+        rm -f $out/opt/VutronMusic/libvulkan.so.1
+        ln -s -t $out/opt/VutronMusic "${lib.getLib vulkan-loader}/lib/libvulkan.so.1"
+
+        # Patch bundled ANGLE libraries so they can dlopen libGL/vulkan/pciutils
+        patchelf \
+          --add-rpath "${lib.makeLibraryPath [libGL pciutils vulkan-loader]}" \
+          $out/opt/VutronMusic/lib*GL*
       '';
     }
