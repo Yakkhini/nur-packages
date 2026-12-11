@@ -31,12 +31,12 @@
   gtk3,
 }: let
   pname = "vutronmusic";
-  version = "3.2.0";
+  version = "4.2.0";
 
   srcs = {
     x86_64-linux = fetchurl {
       url = "https://github.com/stark81/VutronMusic/releases/download/v${version}/VutronMusic-${version}_linux_amd64.deb";
-      hash = "sha256-l8C1ytw/WmtsO11E2bwTNGpetsIVd0U8FzgnWbmopP4=";
+      hash = "sha256-EoC6cnvSFS+UfXabLdBwcVVIb4r36LV9IA9JpojHkjc=";
     };
     # aarch64-linux = fetchurl {
     #   url = "https://github.com/stark81/VutronMusic/releases/download/v${version}/yesplaymusic_${version'}_arm64.deb";
@@ -142,11 +142,10 @@ in
         cp -r usr/share $out/share
 
         # Remove musl prebuilt native addons so autoPatchelfHook resolves
-        # libvips-cpp.so.8.17.1 against the glibc sharp-libvips build.
-        rm -rf \
-          $out/opt/VutronMusic/resources/app.asar.unpacked/node_modules/@img/sharp-libvips-linuxmusl-x64 \
-          $out/opt/VutronMusic/resources/app.asar.unpacked/node_modules/@img/sharp-linuxmusl-x64 \
-          $out/opt/VutronMusic/resources/app.asar.unpacked/node_modules/@napi-rs/nice-linux-x64-musl
+        # shared libraries (e.g. libvips-cpp) against glibc builds and
+        # does not fail on missing libc.musl.
+        find $out/opt/VutronMusic/resources/app.asar.unpacked/node_modules \
+          -iname '*musl*' -prune -exec rm -rf {} +
 
         substituteInPlace $out/share/applications/vutron.desktop \
           --replace-fail "/opt/VutronMusic/vutron" "$out/bin/vutron"
