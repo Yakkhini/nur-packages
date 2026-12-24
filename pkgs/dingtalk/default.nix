@@ -85,11 +85,11 @@
 ################################################################################
 let
   pname = "dingtalk";
-  version = "9.0.0.261105002";
+  version = "9.0.0.261201001";
 
   src = fetchurl {
     url = "https://dtapp-pub.dingtalk.com/dingtalk-desktop/xc_dingtalk_update/linux_deb/Release/com.alibabainc.dingtalk_${version}_amd64.deb";
-    hash = "sha256-mg6eWTA/zl2Ggt4Q7PyCHHpgP4iSQjYpFEn+LAiQ0fU=";
+    hash = "sha256-tjuLR9EzbYPTAJXi3dn95RCL2cYDUTqEdFYByoMqr50=";
   };
 
   dingtalk-wayland-screenshare = callPackage ./wayland-screenshare.nix {};
